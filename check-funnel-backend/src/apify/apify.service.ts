@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ApifyPost } from './entities/apify-post.entity';
 import { ApifyTrackedAccount } from './entities/apify-tracked-account.entity';
+import { ApifyFetchSettings } from './entities/apify-fetch-settings.entity';
 import { SystemSettingsService } from '../system-settings/system-settings.service';
 import axios from 'axios';
 
@@ -15,6 +16,8 @@ export class ApifyService {
     private apifyPostRepo: Repository<ApifyPost>,
     @InjectRepository(ApifyTrackedAccount)
     private apifyTrackedAccountRepo: Repository<ApifyTrackedAccount>,
+    @InjectRepository(ApifyFetchSettings)
+    private apifyFetchSettingsRepo: Repository<ApifyFetchSettings>,
     private settingsService: SystemSettingsService,
   ) {}
 
@@ -381,10 +384,75 @@ export class ApifyService {
       query.andWhere('account.platform = :platform', { platform: platform.toLowerCase() });
     }
 
-    return query
+    const accounts = await query
       .orderBy('account.displayName', 'ASC')
       .addOrderBy('account.id', 'ASC')
       .getMany();
+
+    if (!platform) return accounts;
+
+    const normalizedPlatform = platform.toLowerCase();
+    const savedSettings = await this.apifyFetchSettingsRepo.findOne({
+      where: { clientId, platform: normalizedPlatform },
+    });
+
+    if (!savedSettings) return accounts;
+
+    const accountsByUrl = new Map(
+      accounts.map((account) => [account.url.replace(/\/+$/, '').toLowerCase(), account]),
+    );
+
+    return savedSettings.urls.map((url) => {
+      const existingAccount = accountsByUrl.get(url.replace(/\/+$/, '').toLowerCase());
+      return existingAccount || {
+        id: null,
+        clientId,
+        platform: normalizedPlatform,
+        url,
+        username: null,
+        displayName: null,
+      };
+    });
+  }
+
+  async saveUrlSettings(clientId: number, platform?: string, urls?: string[]) {
+    if (!platform) {
+      throw new BadRequestException('Platform is required.');
+    }
+
+    if (!Array.isArray(urls)) {
+      throw new BadRequestException('URLs must be an array.');
+    }
+
+    const normalizedPlatform = platform.toLowerCase();
+    const seen = new Set<string>();
+    const normalizedUrls = urls.reduce<string[]>((result, value) => {
+      const url = String(value || '').trim();
+      const key = url.replace(/\/+$/, '').toLowerCase();
+
+      if (!url || seen.has(key)) return result;
+
+      seen.add(key);
+      result.push(url);
+      return result;
+    }, []);
+
+    let settings = await this.apifyFetchSettingsRepo.findOne({
+      where: { clientId, platform: normalizedPlatform },
+    });
+
+    if (!settings) {
+      settings = this.apifyFetchSettingsRepo.create({
+        clientId,
+        platform: normalizedPlatform,
+        urls: normalizedUrls,
+      });
+    } else {
+      settings.urls = normalizedUrls;
+    }
+
+    const saved = await this.apifyFetchSettingsRepo.save(settings);
+    return { clientId: saved.clientId, platform: saved.platform, urls: saved.urls };
   }
 
   async getSummary(clientId: number, platform?: string) {

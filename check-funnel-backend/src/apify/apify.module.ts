@@ -4,11 +4,12 @@ import { ApifyService } from './apify.service';
 import { ApifyController } from './apify.controller';
 import { ApifyPost } from './entities/apify-post.entity';
 import { ApifyTrackedAccount } from './entities/apify-tracked-account.entity';
+import { ApifyFetchSettings } from './entities/apify-fetch-settings.entity';
 import { SystemSettingsModule } from '../system-settings/system-settings.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([ApifyPost, ApifyTrackedAccount]),
+    TypeOrmModule.forFeature([ApifyPost, ApifyTrackedAccount, ApifyFetchSettings]),
     SystemSettingsModule,
   ],
   controllers: [ApifyController],

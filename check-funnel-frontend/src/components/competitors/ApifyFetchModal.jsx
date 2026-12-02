@@ -64,6 +64,7 @@ export default function ApifyFetchModal({ open, onClose, clientId, platform, def
   const [includeTranscript, setIncludeTranscript] = useState(false);
   const [newerThan, setNewerThan] = useState(previousMonth.newerThan);
   const [olderThan, setOlderThan] = useState(previousMonth.olderThan);
+  const [urlsHydrated, setUrlsHydrated] = useState(false);
 
   useEffect(() => {
     if (!clientId || !platform) return undefined;
@@ -93,12 +94,31 @@ export default function ApifyFetchModal({ open, onClose, clientId, platform, def
       });
     }).catch(() => {
       // Keep locally saved URLs available if the database request fails.
+    }).finally(() => {
+      if (!ignore) setUrlsHydrated(true);
     });
 
     return () => {
       ignore = true;
     };
   }, [clientId, platform, urlStorageKey]);
+
+  useEffect(() => {
+    if (!urlsHydrated || !clientId || !platform) return undefined;
+
+    const timeoutId = window.setTimeout(() => {
+      const normalizedUrls = mergeUrlLists(urls.split('\n'));
+
+      api.put(`/apify/${clientId}/url-settings`, {
+        platform: platform.toLowerCase(),
+        urls: normalizedUrls,
+      }).catch(() => {
+        // Local browser persistence remains available if server-side saving fails.
+      });
+    }, 600);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [clientId, platform, urls, urlsHydrated]);
 
   if (!open) return null;
 

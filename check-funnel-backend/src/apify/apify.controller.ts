@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Post, Put, Get, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ApifyService } from './apify.service';
 import { AuthGuard } from '@nestjs/passport';
 
@@ -20,6 +20,14 @@ export class ApifyController {
   @Get(':clientId/tracked-accounts')
   async getTrackedAccounts(@Param('clientId') clientId: string, @Query('platform') platform?: string) {
     return this.apifyService.getTrackedAccounts(Number(clientId), platform);
+  }
+
+  @Put(':clientId/url-settings')
+  async saveUrlSettings(
+    @Param('clientId') clientId: string,
+    @Body() body: { platform?: string; urls?: string[] },
+  ) {
+    return this.apifyService.saveUrlSettings(Number(clientId), body.platform, body.urls);
   }
 
   @Get(':clientId/summary')
