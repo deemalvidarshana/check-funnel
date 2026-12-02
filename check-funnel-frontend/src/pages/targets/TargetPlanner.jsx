@@ -23,7 +23,6 @@ import {
 import { canManageFeature } from "../../utils/permissions";
 
 const PLATFORM_KEYS = ["facebook", "instagram", "tiktok"];
-const COMPETITOR_TARGET_CLIENT_IDS = new Set([7, 8, 16, 17]);
 const TARGET_VIEW_OPTIONS = [
   { key: "platform", label: "Platform" },
   { key: "competitor", label: "Competitor" },
@@ -683,8 +682,8 @@ export default function TargetPlanner() {
 
   const targetClients = useMemo(() => clients, [clients]);
   const competitorTargetClients = useMemo(
-    () => clients.filter((client) => COMPETITOR_TARGET_CLIENT_IDS.has(client.id)),
-    [clients]
+    () => clients.filter((client) => hasPlatformCredentials(client, activePlatform)),
+    [activePlatform, clients]
   );
   const isCompetitorTargetView = targetView === "competitor";
 
