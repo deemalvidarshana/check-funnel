@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 
 function CloseIcon() {
   return (
@@ -20,18 +20,34 @@ function CalendarIcon() {
   );
 }
 
-export default function ApifyFetchModal({ open, onClose, platform, defaultResultsLimit, onFetch }) {
-  const [urls, setUrls] = useState("");
-  const [resultsAmount, setResultsAmount] = useState(100);
-  const [includeTranscript, setIncludeTranscript] = useState(false);
-  const [newerThan, setNewerThan] = useState("");
-  const [olderThan, setOlderThan] = useState("");
+function formatDateInput(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
 
-  useEffect(() => {
-    if (open) {
-      setResultsAmount(defaultResultsLimit || 100);
+function getPreviousMonthRange(now = new Date()) {
+  return {
+    newerThan: formatDateInput(new Date(now.getFullYear(), now.getMonth() - 1, 1)),
+    olderThan: formatDateInput(new Date(now.getFullYear(), now.getMonth(), 0)),
+  };
+}
+
+export default function ApifyFetchModal({ open, onClose, clientId, platform, defaultResultsLimit, onFetch }) {
+  const urlStorageKey = `checkfunnels:apify-fetch-urls:${clientId || "unknown"}:${platform?.toLowerCase() || "unknown"}`;
+  const previousMonth = getPreviousMonthRange();
+  const [urls, setUrls] = useState(() => {
+    try {
+      return localStorage.getItem(urlStorageKey) || "";
+    } catch {
+      return "";
     }
-  }, [open, defaultResultsLimit]);
+  });
+  const [resultsAmount, setResultsAmount] = useState(defaultResultsLimit || 100);
+  const [includeTranscript, setIncludeTranscript] = useState(false);
+  const [newerThan, setNewerThan] = useState(previousMonth.newerThan);
+  const [olderThan, setOlderThan] = useState(previousMonth.olderThan);
 
   if (!open) return null;
 
@@ -89,7 +105,16 @@ export default function ApifyFetchModal({ open, onClose, platform, defaultResult
               <p className="text-xs font-medium text-slate-400">Paste URLs separated by a new line.</p>
               <textarea
                 value={urls}
-                onChange={(e) => setUrls(e.target.value)}
+                onChange={(e) => {
+                  const nextUrls = e.target.value;
+                  setUrls(nextUrls);
+
+                  try {
+                    localStorage.setItem(urlStorageKey, nextUrls);
+                  } catch {
+                    // Keep typing functional when browser storage is unavailable.
+                  }
+                }}
                 rows={4}
                 placeholder={
                   platform?.toLowerCase() === 'tiktok' 

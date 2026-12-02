@@ -988,9 +988,10 @@ export default function CompetitorAnalysis() {
         clientName={clientName}
       />
       {/* Apify Fetch Modal */}
-      <ApifyFetchModal
+      {isFetchOpen && <ApifyFetchModal
         open={isFetchOpen}
         onClose={() => setIsFetchOpen(false)}
+        clientId={id}
         platform={activeTab}
         defaultResultsLimit={apifyDefaultLimit}
         onFetch={async (data) => {
@@ -1017,7 +1018,7 @@ export default function CompetitorAnalysis() {
             setIsSyncing(false);
           }
         }}
-      />
+      />}
 
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
     </section>
