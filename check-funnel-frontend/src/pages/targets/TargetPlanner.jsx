@@ -23,6 +23,7 @@ import {
 import { canManageFeature } from "../../utils/permissions";
 
 const PLATFORM_KEYS = ["facebook", "instagram", "tiktok"];
+const COMPETITOR_TARGET_CLIENT_IDS = new Set([7, 8, 16, 17]);
 const TARGET_VIEW_OPTIONS = [
   { key: "platform", label: "Platform" },
   { key: "competitor", label: "Competitor" },
@@ -681,6 +682,10 @@ export default function TargetPlanner() {
   }, [clients, requestedPlatform]);
 
   const targetClients = useMemo(() => clients, [clients]);
+  const competitorTargetClients = useMemo(
+    () => clients.filter((client) => COMPETITOR_TARGET_CLIENT_IDS.has(client.id)),
+    [clients]
+  );
   const isCompetitorTargetView = targetView === "competitor";
 
   const metricConfigs = useMemo(() => getMetricConfigs(activePlatform), [activePlatform]);
@@ -791,7 +796,7 @@ export default function TargetPlanner() {
   const handleStartCompetitorEditing = () => {
     const rowsToEdit = competitorRows.length
       ? competitorRows
-      : normalizeCompetitorTargetRows([], clients, activePlatform);
+      : normalizeCompetitorTargetRows([], competitorTargetClients, activePlatform);
 
     setEditedCompetitorRows(rowsToEdit.map((row) => ({ ...row })));
     setIsEditingCompetitorValues(true);
@@ -804,7 +809,7 @@ export default function TargetPlanner() {
     setCompetitorStatus(
       isViewingSavedCompetitorTarget
         ? `Saved manual competitor targets for ${selectedTargetMonthLabel}.`
-        : `Click Edit to enter competitor target values for ${clients.length} clients.`
+        : `Click Edit to enter competitor target values for ${competitorTargetClients.length} clients.`
     );
   };
 
@@ -820,7 +825,7 @@ export default function TargetPlanner() {
     const rowsToSave = editedCompetitorRows.length
       ? editedCompetitorRows
       : competitorRows.length ? competitorRows
-      : normalizeCompetitorTargetRows([], clients, activePlatform);
+      : normalizeCompetitorTargetRows([], competitorTargetClients, activePlatform);
 
     if (!rowsToSave.length) {
       setCompetitorStatus("No clients available to save competitor targets.");
@@ -842,7 +847,7 @@ export default function TargetPlanner() {
       });
 
       setCompetitorSnapshot(snapshot);
-      setCompetitorRows(normalizeCompetitorTargetRows(snapshot.rows || snapshotRows, clients, activePlatform));
+      setCompetitorRows(normalizeCompetitorTargetRows(snapshot.rows || snapshotRows, competitorTargetClients, activePlatform));
       setEditedCompetitorRows([]);
       setIsEditingCompetitorValues(false);
       setCompetitorStatus(`Manual competitor targets saved for ${selectedTargetMonthLabel}.`);
@@ -881,16 +886,16 @@ export default function TargetPlanner() {
 
         if (snapshot?.rows?.length) {
           setCompetitorSnapshot(snapshot);
-          setCompetitorRows(normalizeCompetitorTargetRows(snapshot.rows, clients, activePlatform));
+          setCompetitorRows(normalizeCompetitorTargetRows(snapshot.rows, competitorTargetClients, activePlatform));
           setCompetitorStatus(`Saved manual competitor targets for ${selectedTargetMonthLabel}.`);
         } else {
-          setCompetitorRows(normalizeCompetitorTargetRows([], clients, activePlatform));
-          setCompetitorStatus(`Click Edit to enter competitor target values for ${clients.length} clients.`);
+          setCompetitorRows(normalizeCompetitorTargetRows([], competitorTargetClients, activePlatform));
+          setCompetitorStatus(`Click Edit to enter competitor target values for ${competitorTargetClients.length} clients.`);
         }
       } catch (error) {
         console.error("Failed to load saved competitor targets", error);
         if (!cancelled) {
-          setCompetitorRows(normalizeCompetitorTargetRows([], clients, activePlatform));
+          setCompetitorRows(normalizeCompetitorTargetRows([], competitorTargetClients, activePlatform));
           setCompetitorStatus(`No saved manual competitor target for ${selectedTargetMonthLabel}. Click Edit to enter values.`);
         }
       } finally {
@@ -904,7 +909,7 @@ export default function TargetPlanner() {
     };
   }, [
     activePlatform,
-    clients,
+    competitorTargetClients,
     clientsLoading,
     isCompetitorTargetView,
     scopedClientId,
