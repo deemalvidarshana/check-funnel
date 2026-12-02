@@ -17,6 +17,11 @@ export class ApifyController {
     return this.apifyService.getPosts(Number(clientId), platform);
   }
 
+  @Get(':clientId/tracked-accounts')
+  async getTrackedAccounts(@Param('clientId') clientId: string, @Query('platform') platform?: string) {
+    return this.apifyService.getTrackedAccounts(Number(clientId), platform);
+  }
+
   @Get(':clientId/summary')
   async getSummary(@Param('clientId') clientId: string, @Query('platform') platform?: string) {
     return this.apifyService.getSummary(Number(clientId), platform);

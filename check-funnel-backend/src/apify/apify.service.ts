@@ -362,6 +362,31 @@ export class ApifyService {
     return query.orderBy('post.createdAt', 'DESC').getMany();
   }
 
+  async getTrackedAccounts(clientId: number, platform?: string) {
+    const query = this.apifyTrackedAccountRepo
+      .createQueryBuilder('account')
+      .select([
+        'account.id',
+        'account.clientId',
+        'account.platform',
+        'account.url',
+        'account.username',
+        'account.displayName',
+      ])
+      .where('account.clientId = :clientId', { clientId })
+      .andWhere('account.url IS NOT NULL')
+      .andWhere("TRIM(account.url) <> ''");
+
+    if (platform) {
+      query.andWhere('account.platform = :platform', { platform: platform.toLowerCase() });
+    }
+
+    return query
+      .orderBy('account.displayName', 'ASC')
+      .addOrderBy('account.id', 'ASC')
+      .getMany();
+  }
+
   async getSummary(clientId: number, platform?: string) {
     const qb = this.apifyPostRepo
       .createQueryBuilder('post')

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import api from "../../api";
 
 function CloseIcon() {
   return (
@@ -34,6 +35,21 @@ function getPreviousMonthRange(now = new Date()) {
   };
 }
 
+function mergeUrlLists(...lists) {
+  const seen = new Set();
+
+  return lists.flatMap((list) => list).reduce((merged, value) => {
+    const url = String(value || "").trim();
+    const key = url.replace(/\/+$/, "").toLowerCase();
+
+    if (!url || seen.has(key)) return merged;
+
+    seen.add(key);
+    merged.push(url);
+    return merged;
+  }, []);
+}
+
 export default function ApifyFetchModal({ open, onClose, clientId, platform, defaultResultsLimit, onFetch }) {
   const urlStorageKey = `checkfunnels:apify-fetch-urls:${clientId || "unknown"}:${platform?.toLowerCase() || "unknown"}`;
   const previousMonth = getPreviousMonthRange();
@@ -48,6 +64,41 @@ export default function ApifyFetchModal({ open, onClose, clientId, platform, def
   const [includeTranscript, setIncludeTranscript] = useState(false);
   const [newerThan, setNewerThan] = useState(previousMonth.newerThan);
   const [olderThan, setOlderThan] = useState(previousMonth.olderThan);
+
+  useEffect(() => {
+    if (!clientId || !platform) return undefined;
+
+    let ignore = false;
+
+    api.get(`/apify/${clientId}/tracked-accounts`, {
+      params: { platform: platform.toLowerCase() },
+    }).then((response) => {
+      if (ignore) return;
+
+      const databaseUrls = Array.isArray(response.data)
+        ? response.data.map((account) => account.url)
+        : [];
+
+      setUrls((currentUrls) => {
+        const mergedUrls = mergeUrlLists(databaseUrls, currentUrls.split('\n'));
+        const nextUrls = mergedUrls.join('\n');
+
+        try {
+          localStorage.setItem(urlStorageKey, nextUrls);
+        } catch {
+          // Keep the database-loaded URLs usable when browser storage is unavailable.
+        }
+
+        return nextUrls;
+      });
+    }).catch(() => {
+      // Keep locally saved URLs available if the database request fails.
+    });
+
+    return () => {
+      ignore = true;
+    };
+  }, [clientId, platform, urlStorageKey]);
 
   if (!open) return null;
 
