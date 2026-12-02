@@ -111,6 +111,22 @@ export class CompetitorController {
           const thumbnail = data.thumbnail_url || '';
           if (thumbnail) return { thumbnail };
         }
+
+        // TikTok's oEmbed response no longer consistently includes thumbnail_url.
+        // The crawler response still exposes a fresh, signed og:image URL.
+        const pageResponse = await fetch(url, {
+          headers: { 'User-Agent': 'facebookexternalhit/1.1' },
+        });
+        if (pageResponse.ok) {
+          const html = await pageResponse.text();
+          const ogImage =
+            html.match(/<meta[^>]+(?:property|name)=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+            html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']og:image["']/i);
+
+          if (ogImage?.[1]) {
+            return { thumbnail: ogImage[1].replace(/&amp;/g, '&') };
+          }
+        }
       }
 
       // Instagram media redirect trick (works for many public posts)

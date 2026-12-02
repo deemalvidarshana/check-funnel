@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import PostDetailsModal from './PostDetailsModal';
 import { engagementValue, isVideoPost, viewValue } from '../../utils/apifyVideoMetrics';
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+
 const cleanFbUrl = (url) => {
   if (!url) return '#';
   return url.split('&fbclid=')[0].split('?fbclid=')[0].split('/&fbclid=')[0];
@@ -13,6 +15,11 @@ function TopContentCard({ data, onInfoClick }) {
   const [thumbnail, setThumbnail] = useState('');
   const [imgError, setImgError] = useState(false);
 
+  const storedImageUrl = data.imageUrl || '';
+  const fallbackImageUrl = storedImageUrl && data.platform?.toLowerCase() === 'tiktok'
+    ? `${API_BASE_URL}/competitors/proxy-image?url=${encodeURIComponent(storedImageUrl)}`
+    : storedImageUrl;
+
   // Fetch fresh thumbnail via backend oEmbed proxy
   useEffect(() => {
     let ignore = false;
@@ -23,12 +30,11 @@ function TopContentCard({ data, onInfoClick }) {
 
     async function fetchThumb() {
       try {
-        const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api';
-        const res = await fetch(`${baseUrl}/competitors/thumbnail?url=${encodeURIComponent(data.postUrl)}`);
+        const res = await fetch(`${API_BASE_URL}/competitors/thumbnail?url=${encodeURIComponent(data.postUrl)}`);
         if (res.ok && !ignore) {
           const thumbData = await res.json();
           if (thumbData.thumbnail) {
-            const proxyUrl = `${baseUrl}/competitors/proxy-image?url=${encodeURIComponent(thumbData.thumbnail)}`;
+            const proxyUrl = `${API_BASE_URL}/competitors/proxy-image?url=${encodeURIComponent(thumbData.thumbnail)}`;
             setThumbnail(proxyUrl);
           }
         }
@@ -43,7 +49,7 @@ function TopContentCard({ data, onInfoClick }) {
     };
   }, [data?.postUrl]);
 
-  const imgSrc = thumbnail || data.imageUrl || '';
+  const imgSrc = thumbnail || fallbackImageUrl;
   useEffect(() => {
     setImgError(false);
   }, [imgSrc]);
@@ -251,7 +257,11 @@ export default function TopPerformingContent({ allPosts, competitors, isApify })
           comments: fmt(post.commentsCount),
           shares: fmt(post.shares),
           postUrl: post.postUrl,
-          imageUrl: post.imageUrl,
+          imageUrl: post.imageUrl || (
+            post.platform?.toLowerCase() === 'tiktok'
+              ? post.rawData?.videoMeta?.coverUrl || ''
+              : ''
+          ),
           rawExtensionData: post.rawExtensionData,
           metricMode: activeMetric,
           isVideoContent: activeMetric === 'videoViews' || isVideoPost(post),
