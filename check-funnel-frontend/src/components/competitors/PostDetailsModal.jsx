@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../api';
 import { getPublicPostDetails } from '../../api/publicInsights';
+import { getStoredFacebookImage, isFacebookCdnImage } from './facebookMedia';
 
 const cleanFbUrl = (url) => {
   if (!url) return '#';
@@ -11,12 +12,14 @@ export default function PostDetailsModal({ postId, onClose, isApify }) {
   const [post, setPost] = useState(null);
   const [loading, setLoading] = useState(true);
   const [thumbnail, setThumbnail] = useState('');
-  const [imgError, setImgError] = useState(false);
+  const [failedImages, setFailedImages] = useState([]);
 
   useEffect(() => {
     if (!postId) return;
     async function fetchDetails() {
       setLoading(true);
+      setThumbnail('');
+      setFailedImages([]);
       try {
         let postData;
         if (postId && window.location.pathname.includes('/public-')) {
@@ -38,7 +41,8 @@ export default function PostDetailsModal({ postId, onClose, isApify }) {
             const thumbRes = await fetch(`${baseUrl}/competitors/thumbnail?url=${encodeURIComponent(postData.postUrl)}`);
             if (thumbRes.ok) {
               const thumbData = await thumbRes.json();
-              if (thumbData.thumbnail) {
+              const isApifyFacebook = isApify && postData.platform?.toLowerCase() === 'facebook';
+              if (thumbData.thumbnail && (!isApifyFacebook || isFacebookCdnImage(thumbData.thumbnail))) {
                 const proxyUrl = `${baseUrl}/competitors/proxy-image?url=${encodeURIComponent(thumbData.thumbnail)}`;
                 setThumbnail(proxyUrl);
               }
@@ -58,8 +62,15 @@ export default function PostDetailsModal({ postId, onClose, isApify }) {
 
   if (!postId) return null;
 
-  const imgSrc = thumbnail || post?.imageUrl || '';
-  const showFallback = !imgSrc || imgError || loading;
+  const isApifyFacebook = isApify && post?.platform?.toLowerCase() === 'facebook';
+  const storedImageUrl = post?.imageUrl || (isApifyFacebook ? getStoredFacebookImage(post?.media) : '');
+  const fallbackImageUrl = storedImageUrl && isApifyFacebook
+    ? `${import.meta.env.VITE_API_BASE_URL || '/api'}/competitors/proxy-image?url=${encodeURIComponent(storedImageUrl)}`
+    : storedImageUrl;
+  const imgSrc = isApifyFacebook
+    ? [thumbnail, fallbackImageUrl].find(src => src && !failedImages.includes(src)) || ''
+    : thumbnail || fallbackImageUrl;
+  const showFallback = !imgSrc || loading || (!isApifyFacebook && failedImages.includes(imgSrc));
   const accountName = post?.trackedAccount?.displayName || post?.trackedAccount?.username || '?';
 
   return (
@@ -75,7 +86,7 @@ export default function PostDetailsModal({ postId, onClose, isApify }) {
               src={imgSrc} 
               alt="Post Content" 
               className="w-full h-full object-cover" 
-              onError={() => setImgError(true)}
+              onError={() => setFailedImages(previous => [...previous, imgSrc])}
               referrerPolicy="no-referrer"
             />
           ) : (

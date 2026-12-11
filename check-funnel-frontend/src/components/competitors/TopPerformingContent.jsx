@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import PostDetailsModal from './PostDetailsModal';
 import { engagementValue, isVideoPost, viewValue } from '../../utils/apifyVideoMetrics';
+import { getStoredFacebookImage, isFacebookCdnImage } from './facebookMedia';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
@@ -11,20 +12,19 @@ const cleanFbUrl = (url) => {
 
 
 
-function TopContentCard({ data, onInfoClick }) {
+function TopContentCard({ data, onInfoClick, isApify }) {
   const [thumbnail, setThumbnail] = useState('');
-  const [imgError, setImgError] = useState(false);
+  const [failedImages, setFailedImages] = useState([]);
 
-  const storedImageUrl = data.imageUrl || '';
-  const fallbackImageUrl = storedImageUrl && data.platform?.toLowerCase() === 'tiktok'
+  const isApifyFacebook = isApify && data.platform?.toLowerCase() === 'facebook';
+  const storedImageUrl = data.imageUrl || (isApifyFacebook ? getStoredFacebookImage(data.media) : '');
+  const fallbackImageUrl = storedImageUrl && (data.platform?.toLowerCase() === 'tiktok' || isApifyFacebook)
     ? `${API_BASE_URL}/competitors/proxy-image?url=${encodeURIComponent(storedImageUrl)}`
     : storedImageUrl;
 
   // Fetch fresh thumbnail via backend oEmbed proxy
   useEffect(() => {
     let ignore = false;
-    setImgError(false);
-    setThumbnail('');
 
     if (!data?.postUrl) return;
 
@@ -33,7 +33,7 @@ function TopContentCard({ data, onInfoClick }) {
         const res = await fetch(`${API_BASE_URL}/competitors/thumbnail?url=${encodeURIComponent(data.postUrl)}`);
         if (res.ok && !ignore) {
           const thumbData = await res.json();
-          if (thumbData.thumbnail) {
+          if (thumbData.thumbnail && (!isApifyFacebook || isFacebookCdnImage(thumbData.thumbnail))) {
             const proxyUrl = `${API_BASE_URL}/competitors/proxy-image?url=${encodeURIComponent(thumbData.thumbnail)}`;
             setThumbnail(proxyUrl);
           }
@@ -47,14 +47,12 @@ function TopContentCard({ data, onInfoClick }) {
     return () => {
       ignore = true;
     };
-  }, [data?.postUrl]);
+  }, [data?.postUrl, isApifyFacebook]);
 
-  const imgSrc = thumbnail || fallbackImageUrl;
-  useEffect(() => {
-    setImgError(false);
-  }, [imgSrc]);
-
-  const showFallback = !imgSrc || imgError;
+  const imgSrc = isApifyFacebook
+    ? [thumbnail, fallbackImageUrl].find(src => src && !failedImages.includes(src)) || ''
+    : thumbnail || fallbackImageUrl;
+  const showFallback = !imgSrc || (!isApifyFacebook && failedImages.includes(imgSrc));
 
   const isVideo = React.useMemo(() => {
     if (data.isVideoContent || data.metricMode === 'videoViews') return true;
@@ -86,7 +84,7 @@ function TopContentCard({ data, onInfoClick }) {
             src={imgSrc} 
             alt={data.title} 
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
-            onError={() => setImgError(true)}
+            onError={() => setFailedImages(previous => [...previous, imgSrc])}
             referrerPolicy="no-referrer"
           />
         )}
@@ -262,6 +260,7 @@ export default function TopPerformingContent({ allPosts, competitors, isApify })
               ? post.rawData?.videoMeta?.coverUrl || ''
               : ''
           ),
+          media: post.media,
           rawExtensionData: post.rawExtensionData,
           metricMode: activeMetric,
           isVideoContent: activeMetric === 'videoViews' || isVideoPost(post),
@@ -391,6 +390,7 @@ export default function TopPerformingContent({ allPosts, competitors, isApify })
                 key={post.postUrl || idx} 
                 data={post} 
                 onInfoClick={(id) => setSelectedPostId(id)}
+                isApify={isApify}
               />
             ))}
           </div>
