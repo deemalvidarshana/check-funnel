@@ -1,9 +1,10 @@
-import { Injectable, Logger, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ApifyPost } from './entities/apify-post.entity';
 import { ApifyTrackedAccount } from './entities/apify-tracked-account.entity';
 import { ApifyFetchSettings } from './entities/apify-fetch-settings.entity';
+import { ApifyPostThumbnail } from './entities/apify-post-thumbnail.entity';
 import { SystemSettingsService } from '../system-settings/system-settings.service';
 import axios from 'axios';
 
@@ -18,8 +19,53 @@ export class ApifyService {
     private apifyTrackedAccountRepo: Repository<ApifyTrackedAccount>,
     @InjectRepository(ApifyFetchSettings)
     private apifyFetchSettingsRepo: Repository<ApifyFetchSettings>,
+    @InjectRepository(ApifyPostThumbnail)
+    private apifyPostThumbnailRepo: Repository<ApifyPostThumbnail>,
     private settingsService: SystemSettingsService,
   ) {}
+
+  async getOrCacheFacebookPostImage(id: number): Promise<ApifyPostThumbnail> {
+    const cached = await this.apifyPostThumbnailRepo.findOneBy({ postId: id });
+    if (cached) return cached;
+
+    const post = await this.apifyPostRepo.findOneBy({ id, platform: 'facebook' });
+    if (!post) throw new NotFoundException('Facebook post not found');
+
+    const media = Array.isArray(post.media) ? post.media : post.media ? [post.media] : [];
+    const imageUrl = media.flatMap((item) => [
+      item?.image?.uri,
+      item?.image?.url,
+      item?.thumbnailUrl,
+      item?.thumbnail_url,
+      item?.url,
+    ]).find((candidate) => {
+      try {
+        const hostname = new URL(candidate).hostname.toLowerCase();
+        return hostname === 'fbcdn.net' || hostname.endsWith('.fbcdn.net');
+      } catch {
+        return false;
+      }
+    });
+    if (!imageUrl) throw new NotFoundException('Post image not available');
+
+    const response = await fetch(imageUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36',
+        Referer: 'https://www.facebook.com/',
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+    const contentType = response.headers.get('content-type')?.split(';')[0] || '';
+    const contentLength = Number(response.headers.get('content-length') || 0);
+    if (!response.ok || !contentType.startsWith('image/') || contentLength > 5_000_000) {
+      throw new NotFoundException('Post image not available');
+    }
+    const imageData = Buffer.from(await response.arrayBuffer());
+    if (imageData.length > 5_000_000) throw new NotFoundException('Post image too large');
+
+    await this.apifyPostThumbnailRepo.upsert({ postId: id, imageData, contentType }, ['postId']);
+    return { postId: id, imageData, contentType };
+  }
 
   private formatRangeLabel(newerThan?: string, olderThan?: string): string {
     if (!newerThan && !olderThan) return 'All Time Sync';

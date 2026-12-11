@@ -21,6 +21,7 @@ function TopContentCard({ data, onInfoClick, isApify }) {
   const fallbackImageUrl = storedImageUrl && (data.platform?.toLowerCase() === 'tiktok' || isApifyFacebook)
     ? `${API_BASE_URL}/competitors/proxy-image?url=${encodeURIComponent(storedImageUrl)}`
     : storedImageUrl;
+  const cachedImageUrl = isApifyFacebook ? `${API_BASE_URL}/apify-media/post/${data.id}` : '';
 
   // Fetch fresh thumbnail via backend oEmbed proxy
   useEffect(() => {
@@ -50,7 +51,7 @@ function TopContentCard({ data, onInfoClick, isApify }) {
   }, [data?.postUrl, isApifyFacebook]);
 
   const imgSrc = isApifyFacebook
-    ? [thumbnail, fallbackImageUrl].find(src => src && !failedImages.includes(src)) || ''
+    ? [cachedImageUrl, thumbnail, fallbackImageUrl].find(src => src && !failedImages.includes(src)) || ''
     : thumbnail || fallbackImageUrl;
   const showFallback = !imgSrc || (!isApifyFacebook && failedImages.includes(imgSrc));
 

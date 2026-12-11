@@ -67,8 +67,11 @@ export default function PostDetailsModal({ postId, onClose, isApify }) {
   const fallbackImageUrl = storedImageUrl && isApifyFacebook
     ? `${import.meta.env.VITE_API_BASE_URL || '/api'}/competitors/proxy-image?url=${encodeURIComponent(storedImageUrl)}`
     : storedImageUrl;
+  const cachedImageUrl = isApifyFacebook
+    ? `${import.meta.env.VITE_API_BASE_URL || '/api'}/apify-media/post/${post.id}`
+    : '';
   const imgSrc = isApifyFacebook
-    ? [thumbnail, fallbackImageUrl].find(src => src && !failedImages.includes(src)) || ''
+    ? [cachedImageUrl, thumbnail, fallbackImageUrl].find(src => src && !failedImages.includes(src)) || ''
     : thumbnail || fallbackImageUrl;
   const showFallback = !imgSrc || loading || (!isApifyFacebook && failedImages.includes(imgSrc));
   const accountName = post?.trackedAccount?.displayName || post?.trackedAccount?.username || '?';

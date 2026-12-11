@@ -19,6 +19,7 @@ import { ApifyModule } from './apify/apify.module';
 import { ApifyPost } from './apify/entities/apify-post.entity';
 import { ApifyTrackedAccount } from './apify/entities/apify-tracked-account.entity';
 import { ApifyFetchSettings } from './apify/entities/apify-fetch-settings.entity';
+import { ApifyPostThumbnail } from './apify/entities/apify-post-thumbnail.entity';
 import { AiModule } from './ai/ai.module';
 import { CalendarModule } from './calendar/calendar.module';
 import { Calendar } from './calendar/entities/calendar.entity';
@@ -52,6 +53,7 @@ import { GoogleAnalyticsModule } from './google-analytics/google-analytics.modul
           ApifyPost,
           ApifyTrackedAccount,
           ApifyFetchSettings,
+          ApifyPostThumbnail,
           Calendar,
           CalendarPost,
           CalendarSettings,
